@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f1f7fa" />
+    <title>Weeksheet</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" type="module"></script>
+  </head>
+  <body>
+    <main class="stage" id="stage" aria-label="Weeksheet prototype">
+      <section class="panel" id="brain-dump" aria-label="Brain dump">
+        <div class="sheet" id="sheet">
+          <header class="sheet-header">
+            <div class="section-mark" aria-hidden="true"></div>
+            <h1 class="copy">Brain dump</h1>
+            <p class="copy subtitle">A place for everything on your mind.</p>
+            <div class="count copy" id="count"></div>
+          </header>
+          <form class="capture" id="capture" aria-label="Add a thought">
+            <span class="bullet" aria-hidden="true"></span>
+            <div class="draft-field">
+              <input
+                id="thought"
+                name="thought"
+                type="text"
+                aria-label="New thought"
+                placeholder="What's on your mind?"
+                autocomplete="off"
+                enterkeyhint="done"
+              />
+              <div
+                class="copy draft-preview"
+                aria-hidden="true"
+                id="draft-preview"
+              ></div>
+            </div>
+            <button type="submit" id="add" disabled>
+              <span class="words">Add</span>
+            </button>
+          </form>
+          <ul
+            class="entries"
+            id="entries"
+            aria-live="polite"
+            aria-relevant="additions"
+          ></ul>
+          <div class="sheet-end" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section
+        class="panel priorities-panel"
+        id="priorities"
+        aria-label="Priorities"
+      >
+        <div class="sheet">
+          <header class="sheet-header priorities-header">
+            <h1 class="copy">Priorities</h1>
+          </header>
+          <div class="priority-groups" id="priority-groups"></div>
+          <div class="sheet-end" aria-hidden="true"></div>
+        </div>
+      </section>
+      <section class="panel schedule-panel" id="schedule" aria-label="Schedule">
+        <div class="sheet schedule-sheet">
+          <header class="sheet-header schedule-header">
+            <h1 class="copy">Schedule</h1>
+            <button
+              class="copy subtitle week-dates"
+              type="button"
+              title="Manage active week"
+            ></button>
+          </header>
+          <div class="schedule-board">
+            <table
+              class="schedule-grid"
+              aria-label="Weekly schedule, seven days with two-hour blocks from 6am to 8pm"
+            >
+              <thead>
+                <tr id="schedule-days"></tr>
+              </thead>
+              <tbody id="schedule-times"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section
+        class="panel habits-panel"
+        id="habits"
+        aria-label="Habit tracker"
+      >
+        <div class="sheet">
+          <header class="sheet-header habits-header">
+            <h1 class="copy">Habit tracker</h1>
+            <button
+              class="copy subtitle week-dates"
+              type="button"
+              title="Manage active week"
+            ></button>
+          </header>
+          <div class="habit-board">
+            <table
+              class="habit-grid"
+              aria-label="Habit tracker, Sunday to Saturday"
+            >
+              <thead>
+                <tr id="habit-days"></tr>
+              </thead>
+              <tbody id="habit-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+      <nav id="corner-nav" aria-label="Screens" hidden>
+        <button
+          type="button"
+          class="nav-square"
+          data-screen="brain-dump"
+          data-color="yellow"
+          aria-label="Open brain dump"
+        ></button>
+        <button
+          type="button"
+          class="nav-square"
+          data-screen="priorities"
+          data-color="blue"
+          aria-label="Open priorities"
+        ></button>
+        <button
+          type="button"
+          class="nav-square"
+          data-screen="schedule"
+          data-color="red"
+          aria-label="Open schedule"
+        ></button>
+        <button
+          type="button"
+          class="nav-square"
+          data-screen="habits"
+          data-color="purple"
+          aria-label="Open habit tracker"
+        ></button>
+      </nav>
+    </main>
+    <button id="start-week-launcher" type="button" hidden>Start week</button>
+    <div id="save-error" role="alert" hidden>
+      Changes haven’t been saved. Keep this app open.
+      <button id="retry-save" type="button">Retry save</button>
+    </div>
+    <dialog
+      id="week-dialog"
+      aria-labelledby="week-heading"
+      aria-describedby="week-message"
+    >
+      <h2 id="week-heading"></h2>
+      <p id="week-dialog-dates"></p>
+      <p id="week-message"></p>
+      <p id="week-error" role="alert"></p>
+      <div class="editor-actions">
+        <button id="week-cancel" type="button">Not yet</button>
+        <button id="week-confirm" type="button">Start week</button>
+      </div>
+    </dialog>
+    <dialog id="priority-picker" aria-labelledby="priority-picker-heading">
+      <h2 class="sr-only" id="priority-picker-heading">Assign priority</h2>
+      <div class="priority-options"></div>
+      <div class="priority-picker-actions">
+        <button type="button" id="clear-priority">Clear</button>
+        <button type="button" id="cancel-priority">Cancel</button>
+      </div>
+    </dialog>
+    <dialog id="habit-editor" aria-labelledby="habit-editor-heading">
+      <form id="habit-form">
+        <h2 id="habit-editor-heading">Add habit</h2>
+        <label class="sr-only" for="habit-name">Habit name</label>
+        <input
+          id="habit-name"
+          type="text"
+          placeholder="Habit name…"
+          maxlength="40"
+          autocomplete="off"
+          enterkeyhint="done"
+          required
+        />
+        <div class="editor-actions">
+          <button type="button" id="cancel-habit">Cancel</button>
+          <button type="submit" id="save-habit">Add</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="cell-editor" aria-labelledby="editor-heading">
+      <form id="schedule-form">
+        <h2 id="editor-heading"></h2>
+        <label class="sr-only" for="event-label">Short label</label>
+        <input
+          id="event-label"
+          type="text"
+          placeholder="A short label…"
+          maxlength="40"
+          autocomplete="off"
+          enterkeyhint="done"
+        />
+        <label class="whole-cell-option" id="whole-cell-option"
+          ><input type="checkbox" id="whole-cell" checked />Whole cell</label
+        >
+        <div class="editor-actions">
+          <button type="button" id="clear-event">Clear</button>
+          <button type="button" id="cancel-event">Cancel</button>
+          <button type="submit" id="save-event">Save</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>
