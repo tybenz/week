@@ -64,6 +64,7 @@
 
 body {
   font-family: "Caecilia", serif;
+  padding-top: env(safe-area-inset-top);
 }
 
 :root {
