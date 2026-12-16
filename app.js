@@ -1,10 +1,15 @@
-import { editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
+import { finishedWeeks, editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
 
 let plannerState;
 let loadError = null;
 try { plannerState = loadPlanner(localStorage); }
 catch (error) { loadError = error; plannerState = emptyPlanner(); }
-const planningWeek = activeWeek(plannerState);
+const archivedWeeks = finishedWeeks(plannerState);
+const requestedWeekId = new URL(location.href).searchParams.get('week');
+const archivedWeek = archivedWeeks.find(week => week.id === requestedWeekId);
+const readingHistory = !!archivedWeek;
+const planningWeek = archivedWeek || activeWeek(plannerState);
+document.body.classList.toggle('reading-history', readingHistory);
 const shownDates = planningWeek || calendarWeek();
 const entries = planningWeek?.brainDump || [];
 const saveError = document.querySelector('#save-error');
@@ -77,6 +82,7 @@ times.forEach((time, timeIndex) => {
       const text = record[kind];
       copy.textContent = text;
       const slot = { button, copy, text, kind };
+      button.disabled = readingHistory;
       button.addEventListener('click', () => openCellEditor(cell, slot));
       button.append(copy);
       td.append(button);
@@ -109,6 +115,7 @@ function createHabitRow(habit) {
   edit.className = 'habit-title';
   edit.setAttribute('aria-label', `Rename habit: ${habit.name}`);
   edit.setAttribute('aria-haspopup', 'dialog');
+  edit.disabled = readingHistory;
   edit.addEventListener('click', () => openHabitEditor(habit, edit));
   const label = document.createElement('span');
   label.className = 'copy';
@@ -121,6 +128,7 @@ function createHabitRow(habit) {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'habit-cell';
+    button.disabled = readingHistory;
     function update() {
       const done = habit.fills[index] !== null;
       button.dataset.color = habit.fills[index] || 'yellow';
@@ -162,7 +170,7 @@ function createHabitAddRow() {
   return row;
 }
 for (const habit of habits) document.querySelector('#habit-rows').append(createHabitRow(habit));
-document.querySelector('#habit-rows').append(createHabitAddRow());
+if (!readingHistory) document.querySelector('#habit-rows').append(createHabitAddRow());
 const groups = [
   { title: '10X', urgent: true, color: 'purple' },
   { title: '2X', urgent: true, color: 'red' },
@@ -198,6 +206,7 @@ function createTaskText(entry) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'copy task-text';
+  button.disabled = readingHistory;
   button.textContent = entry.text;
   button.setAttribute('aria-label', `Edit task: ${entry.text}${entry.completed ? ' (done)' : ''}`);
   button.setAttribute('aria-haspopup', 'dialog');
@@ -221,6 +230,7 @@ function createEntry(entry) {
   const bullet = document.createElement('button');
   bullet.type = 'button';
   bullet.className = 'bullet';
+  bullet.disabled = readingHistory;
   updatePriorityLabel(bullet, entry);
   bullet.addEventListener('click', () => openPriorityPicker(entry, item, bullet));
   item.append(bullet, createTaskText(entry));
@@ -294,7 +304,7 @@ function latestRemovedTask() {
 function updateTaskUndo() {
   const removed = latestRemovedTask();
   document.querySelectorAll('.task-undo').forEach(banner => {
-    banner.hidden = !removed;
+    banner.hidden = readingHistory || !removed;
     if (removed) banner.querySelector('span').textContent = `Removed “${removed.text}”`;
   });
 }
@@ -321,6 +331,7 @@ function positionTaskEditor() {
   taskEditor.style.top = `${Math.max(top + 12, Math.min(y, top + height - h - 12))}px`;
 }
 function openTaskEditor(entry, button) {
+  if (readingHistory) return;
   editingTask = entry;
   taskAnchor = button;
   taskText.value = entry.text;
@@ -391,6 +402,7 @@ function positionPriorityPicker() {
   priorityPicker.style.top = `${Math.max(top + 12, Math.min(y, top + h - height - 12))}px`;
 }
 function openPriorityPicker(entry, row, button) {
+  if (readingHistory) return;
   pickingPriority = { entry, row, button };
   document.querySelectorAll('.priority-option').forEach(option => option.setAttribute('aria-pressed', String(option.dataset.color === entry.priority)));
   document.querySelector('#clear-priority').disabled = entry.priority === null;
@@ -447,6 +459,7 @@ function positionHabitEditor() {
   habitEditor.style.top = `${Math.max(top + 12, Math.min(y, top + height - h - 12))}px`;
 }
 function openHabitEditor(habit, button) {
+  if (readingHistory) return;
   editingHabit = habit;
   habitAnchor = button;
   habitName.value = habit?.name || '';
@@ -529,6 +542,7 @@ function positionEditor() {
   editor.style.top = `${Math.max(top + 12, Math.min(y, top + height - h - 12))}px`;
 }
 function openCellEditor(cell, slot) {
+  if (readingHistory) return;
   editingCell = cell;
   editingSlot = slot;
   const text = cell.record.split ? cell.record[slot.kind] : cell.record.whole;
@@ -580,6 +594,7 @@ thought.addEventListener('input', () => {
 });
 form.addEventListener('submit', event => {
   event.preventDefault();
+  if (readingHistory) return;
   const text = thought.value.trim();
   if (!text) return;
   const entry = { id: crypto.randomUUID(), text, priority: null };
@@ -657,6 +672,8 @@ function layoutPanels(size) {
 function updateView() {
   stage.dataset.active = activeView;
   stage.classList.toggle('overview', zoomedOut);
+  document.body.classList.toggle('showing-overview', zoomedOut);
+  document.querySelector('#history-launcher').hidden = readingHistory || !zoomedOut || !!loadError;
   cornerNav.hidden = zoomedOut;
   overviewButton = navSquares.find(button => button.dataset.screen === activeView);
   for (const button of navSquares) {
@@ -725,8 +742,46 @@ panels.forEach(surface => {
   });
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !taskEditor.open && !editor.open && !priorityPicker.open && !habitEditor.open && !weekDialog.open && !zoomedOut) showOverview();
+  if (event.key === 'Escape' && !historyDialog.open && !taskEditor.open && !editor.open && !priorityPicker.open && !habitEditor.open && !weekDialog.open && !zoomedOut) showOverview();
 });
+const historyDialog = document.querySelector('#history-dialog');
+document.querySelector('#history-description').textContent = archivedWeeks.length
+  ? 'Finished weeks are saved here for reading.'
+  : 'No finished weeks yet. When you finish a week, it will appear here. To finish your active week, tap the dates in Schedule or Habit tracker.';
+function navigateWeek(id) {
+  const url = new URL(location.href);
+  if (id) url.searchParams.set('week', id);
+  else url.searchParams.delete('week');
+  location.assign(url.href);
+}
+function openHistory() {
+  if (weekDialog.open) weekDialog.close();
+  historyDialog.showModal();
+}
+for (const savedWeek of archivedWeeks) {
+  const row = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = weekLabel(savedWeek);
+  if (savedWeek.id === archivedWeek?.id) button.setAttribute('aria-current', 'true');
+  button.addEventListener('click', () => navigateWeek(savedWeek.id));
+  row.append(button);
+  document.querySelector('#history-list').append(row);
+}
+document.querySelector('#history-launcher').addEventListener('click', openHistory);
+document.querySelector('#week-history').addEventListener('click', openHistory);
+document.querySelector('#close-history').addEventListener('click', () => historyDialog.close());
+historyDialog.addEventListener('close', checkWeek);
+document.querySelector('#return-to-active').addEventListener('click', () => navigateWeek(null));
+document.querySelector('#archive-dates').addEventListener('click', openHistory);
+if (readingHistory) {
+  document.querySelector('#archive-bar').hidden = false;
+  const start = dateFromKey(archivedWeek.startDate);
+  const end = dateFromKey(archivedWeek.endDate);
+  const numericDate = (date, year) => date.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', ...(year ? { year: '2-digit' } : {}) });
+  document.querySelector('#archive-dates').textContent = `${numericDate(start, start.getFullYear() !== end.getFullYear())}–${numericDate(end, true)}`;
+  document.querySelectorAll('.week-dates').forEach(button => { button.title = 'Choose a finished week'; });
+}
 const weekDialog = document.querySelector('#week-dialog');
 const weekHeading = document.querySelector('#week-heading');
 const weekDates = document.querySelector('#week-dialog-dates');
@@ -740,7 +795,7 @@ stage.inert = !planningWeek || !!loadError;
 launcher.hidden = !!planningWeek || !!loadError;
 function promptKey(mode) { return `${mode}:${plannerState.activeWeekId}:${calendarWeek().startDate}`; }
 function showWeekDialog(mode) {
-  if (taskEditor.open || editor.open || priorityPicker.open || habitEditor.open || weekDialog.open) return;
+  if (readingHistory || historyDialog.open || taskEditor.open || editor.open || priorityPicker.open || habitEditor.open || weekDialog.open) return;
   launcher.hidden = true;
   promptMode = mode;
   const week = activeWeek(plannerState);
@@ -750,8 +805,10 @@ function showWeekDialog(mode) {
     weekDates.textContent = '';
     weekMessage.textContent = 'Your saved data has been left untouched. Reload to try again.';
     weekConfirm.textContent = 'Reload';
+    document.querySelector('#week-history').hidden = true;
     weekCancel.hidden = true;
   } else {
+    document.querySelector('#week-history').hidden = false;
     const starting = mode === 'start';
     weekHeading.textContent = starting ? 'Start your week?' : 'Finish this week?';
     weekDates.textContent = weekLabel(starting ? calendarWeek() : week);
@@ -765,6 +822,7 @@ function showWeekDialog(mode) {
   weekDialog.showModal();
 }
 function checkWeek() {
+  if (readingHistory || historyDialog.open) return;
   if (loadError) { showWeekDialog('error'); return; }
   const mode = weekPrompt(plannerState);
   if (mode && dismissedPrompt !== promptKey(mode)) showWeekDialog(mode);
@@ -784,7 +842,8 @@ weekConfirm.addEventListener('click', () => {
 });
 launcher.addEventListener('click', () => showWeekDialog('start'));
 document.querySelectorAll('.week-dates').forEach(button => button.addEventListener('click', () => {
-  if (planningWeek) showWeekDialog('finish');
+  if (readingHistory) openHistory();
+  else if (planningWeek) showWeekDialog('finish');
 }));
 window.addEventListener('pageshow', checkWeek);
 window.addEventListener('focus', checkWeek);

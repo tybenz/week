@@ -115,6 +115,9 @@ export function toggleHabitFill(week, id, day, random = Math.random) {
   week.habitColorIndex = (index + 1) % HABIT_COLORS.length;
   return color;
 }
+export function finishedWeeks(state) {
+  return state.weeks.filter(week => week.status === 'finished').sort((a, b) => b.startDate.localeCompare(a.startDate) || String(b.finishedAt || '').localeCompare(String(a.finishedAt || '')));
+}
 export function weekPrompt(state, today = new Date()) {
   const week = activeWeek(state);
   if (!week) return 'start';

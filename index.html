@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#f1f7fa" />
     <title>Weeksheet</title>
-    <link rel="stylesheet" href="./style.css?v=5" />
+    <link rel="stylesheet" href="./style.css?v=9" />
     <script src="./app.js" type="module"></script>
 
     <link rel="icon" type="image/png" sizes="212x212" href="./logo.png" />
@@ -21,6 +21,11 @@
   </head>
   <body>
     <div class="status-strip" aria-hidden="true"></div>
+    <div id="archive-bar" hidden>
+      <button id="return-to-active" type="button">Back to planner</button>
+      <button id="archive-dates" type="button" aria-label="Choose another finished week"></button>
+      <span>Read only</span>
+    </div>
     <main class="stage" id="stage" aria-label="Weeksheet prototype">
       <section class="panel" id="brain-dump" aria-label="Brain dump">
         <div class="sheet" id="sheet">
@@ -158,6 +163,13 @@
       </nav>
     </main>
     <button id="start-week-launcher" type="button" hidden>Start week</button>
+    <button id="history-launcher" type="button" hidden>Past weeks</button>
+    <dialog id="history-dialog" aria-labelledby="history-heading">
+      <h2 id="history-heading">Past weeks</h2>
+      <p id="history-description"></p>
+      <ul id="history-list"></ul>
+      <div class="editor-actions"><button id="close-history" type="button">Close</button></div>
+    </dialog>
     <div id="save-error" role="alert" hidden>
       Changes haven’t been saved. Keep this app open.
       <button id="retry-save" type="button">Retry save</button>
@@ -172,6 +184,7 @@
       <p id="week-message"></p>
       <p id="week-error" role="alert"></p>
       <div class="editor-actions">
+        <button id="week-history" type="button" hidden>Past weeks</button>
         <button id="week-cancel" type="button">Not yet</button>
         <button id="week-confirm" type="button">Start week</button>
       </div>

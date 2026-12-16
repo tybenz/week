@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { editTask, removeTask, restoreTask, HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
+import { finishedWeeks, editTask, removeTask, restoreTask, HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
 
 const date = (year, month, day) => new Date(year, month - 1, day, 12);
 function memoryStorage() {
@@ -299,4 +299,22 @@ test('old task records remain readable; malformed completion fields are rejected
   assert.deepEqual(activeWeek(loadPlanner(storage)).brainDump[0], task);
   task.completed = 'invalid';
   assert.throws(() => savePlanner(storage, state), /completion/);
+});
+
+
+test('finished weeks are newest first without changing storage or active selection', () => {
+  let state = startWeek(emptyPlanner(), date(2026, 11, 29), 'older');
+  state = finishWeek(state, date(2026, 12, 5));
+  state = startWeek(state, date(2026, 12, 6), 'newer');
+  state = finishWeek(state, date(2026, 12, 12));
+  state = startWeek(state, date(2026, 12, 13), 'active');
+  const before = JSON.stringify(state);
+  const storage = memoryStorage();
+  savePlanner(storage, state);
+  const reopened = loadPlanner(storage);
+  assert.deepEqual(finishedWeeks(reopened).map(week => week.id), ['newer', 'older']);
+  assert.equal(activeWeek(reopened).id, 'active');
+  assert.equal(JSON.stringify(state), before);
+  assert.deepEqual(finishedWeeks(emptyPlanner()), []);
+  assert.deepEqual(finishedWeeks(finishWeek(state)).map(week => week.id), ['active', 'newer', 'older']);
 });

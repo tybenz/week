@@ -1163,3 +1163,68 @@ h1 .shape {
 .task-completed-option input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 #remove-task { margin-right: auto; color: #943232; }
 #save-task { background: var(--yellow); }
+
+/* Past weeks reuse the four screens, with editing controls unavailable. */
+#history-launcher {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 0;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  background: #fff;
+  border: 0;
+  border-top: 2px solid #000;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 1;
+}
+.showing-overview:not(.reading-history) .stage {
+  height: calc(100svh - 11px - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+#history-dialog {
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100svh - 48px);
+  padding: 18px;
+  color: var(--ink);
+  background: #f8fbfd;
+  border: 2px solid var(--ink);
+}
+#history-dialog::backdrop { background: #30343b22; }
+#history-dialog h2 { font-size: 22px; margin: 0 0 10px; }
+#history-dialog p { font-size: 15px; line-height: 1.4; }
+#history-list { list-style: none; padding: 0; margin: 18px 0; }
+#history-list li + li { margin-top: 8px; }
+#history-list button { width: 100%; text-align: left; background: var(--blue); font-size: 16px; padding: 10px; }
+#history-list button[aria-current] { background: var(--purple); }
+#week-history { margin-right: auto; font-size: 14px; padding: 0 8px; }
+#week-dialog .editor-actions { flex-wrap: wrap; }
+#archive-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: calc(44px + env(safe-area-inset-bottom, 0px));
+  padding: 0 12px env(safe-area-inset-bottom, 0px);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--blue);
+}
+#archive-bar button { height: 44px; min-height: 44px; padding: 0; display: flex; align-items: center; background: transparent; border: 0; text-align: left; font-size: 13px; line-height: 1; white-space: nowrap; }
+#archive-bar #archive-dates { font-size: 11px; }
+#return-to-active { text-decoration: underline; }
+#archive-bar span { font-size: 11px; color: #657980; white-space: nowrap; line-height: 1; }
+.reading-history .stage { height: calc(100svh - 11px - 44px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+.reading-history .capture { display: none; }
+.reading-history .task-text:disabled,
+.reading-history .habit-title:disabled,
+.reading-history .habit-cell:disabled,
+.reading-history .schedule-cell:disabled,
+.reading-history .bullet:disabled { cursor: default; opacity: 1; }
+.reading-history .task-text:hover { background: transparent; }
