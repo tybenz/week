@@ -1101,3 +1101,65 @@ h1 .shape {
   pointer-events: none;
   z-index: 9999;
 }
+
+/* Task actions share one record between Brain dump and Priorities. */
+.task-text {
+  display: block;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  white-space: pre-wrap;
+}
+.task-text:hover { background: #363b4308; }
+.task-text:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
+.is-complete .task-text .words { color: #78817d; text-decoration: line-through; }
+.is-complete .shape { background: #c7ceca; }
+.task-undo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 1000px;
+  margin: 12px auto 0;
+  padding: 4px 12px;
+  background: #fff0bd;
+  font-size: 14px;
+}
+.task-undo span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-undo button { background: transparent; border: 0; padding: 0 8px; font-size: 15px; }
+.is-mini .task-undo { display: none; }
+#task-editor {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  padding: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #f8fbfd;
+  color: var(--ink);
+  box-shadow: 4px 4px 0 #363b4320;
+}
+#task-editor::backdrop { background: #29343d18; }
+#task-editor-heading { font: inherit; font-size: 20px; margin: 0 0 12px; }
+#task-text {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1.4;
+  padding: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: white;
+  color: var(--ink);
+}
+#task-text:focus { outline: 2px solid #477cba; outline-offset: 2px; }
+.task-completed-option { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 16px; cursor: pointer; }
+.task-completed-option input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+#remove-task { margin-right: auto; color: #943232; }
+#save-task { background: var(--yellow); }

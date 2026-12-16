@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
+import { editTask, removeTask, restoreTask, HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
 
 const date = (year, month, day) => new Date(year, month - 1, day, 12);
 function memoryStorage() {
@@ -240,4 +240,63 @@ test('existing fill colors are preserved, and new weeks get a fresh starting poi
   const fresh = activeWeek(startWeek(finishWeek(state), date(2026, 12, 20), 'second'));
   assert.equal(fresh.habitColorIndex, undefined);
   assert.equal(toggleHabitFill(fresh, fresh.habits[0].id, 0, () => 0), 'yellow');
+});
+
+test('editing and completing a task preserve its priority, identity, and order', () => {
+  const storage = memoryStorage();
+  const state = startWeek(emptyPlanner(), date(2026, 12, 14), 'first');
+  const week = activeWeek(state);
+  const task = { id: 'task', text: 'Book dentist', priority: 'purple' };
+  week.brainDump.push(task, { id: 'other', text: 'Read', priority: null });
+  editTask(week, task.id, { text: '  Book dentist for Thursday  ', completed: true });
+  assert.equal(week.brainDump[0], task);
+  assert.equal(task.text, 'Book dentist for Thursday');
+  assert.equal(task.priority, 'purple');
+  savePlanner(storage, state);
+  const restored = activeWeek(loadPlanner(storage));
+  assert.equal(restored.brainDump[0].completed, true);
+  editTask(restored, task.id, { text: task.text, completed: false });
+  assert.equal(restored.brainDump[0].completed, false);
+  assert.deepEqual(restored.brainDump.map(item => item.id), ['task', 'other']);
+});
+
+test('removal is recoverable after reload, including text, priority, completion, and order', () => {
+  const storage = memoryStorage();
+  const state = startWeek(emptyPlanner(), date(2026, 12, 14), 'first');
+  const week = activeWeek(state);
+  const task = { id: 'task', text: 'Book dentist', priority: 'blue', completed: true };
+  week.brainDump.push({ id: 'other', text: 'Read', priority: null }, task);
+  removeTask(week, task.id, date(2026, 12, 15));
+  assert.deepEqual(week.brainDump.filter(item => !item.deletedAt).map(item => item.id), ['other']);
+  savePlanner(storage, state);
+  const restored = activeWeek(loadPlanner(storage));
+  restoreTask(restored, task.id);
+  assert.deepEqual(restored.brainDump.map(item => item.id), ['other', 'task']);
+  assert.deepEqual(restored.brainDump[1], { id: 'task', text: 'Book dentist', priority: 'blue', completed: true, deletedAt: null });
+});
+
+test('invalid task edits do not mutate data and finished weeks cannot be changed', () => {
+  const state = startWeek(emptyPlanner(), date(2026, 12, 14), 'first');
+  const week = activeWeek(state);
+  const task = { id: 'task', text: 'Keep me', priority: null };
+  week.brainDump.push(task);
+  assert.throws(() => editTask(week, task.id, { text: '  ', completed: true }), /text/);
+  assert.throws(() => editTask(week, task.id, { text: 'Change', completed: 'yes' }), /status/);
+  assert.deepEqual(task, { id: 'task', text: 'Keep me', priority: null });
+  assert.throws(() => removeTask(week, 'missing'), /not found/);
+  const archived = finishWeek(state).weeks[0];
+  assert.throws(() => editTask(archived, task.id, { text: 'Change', completed: true }), /active week/);
+  assert.throws(() => removeTask(archived, task.id), /active week/);
+  assert.throws(() => restoreTask(archived, task.id), /active week/);
+});
+
+test('old task records remain readable; malformed completion fields are rejected', () => {
+  const storage = memoryStorage();
+  const state = startWeek(emptyPlanner(), date(2026, 12, 14), 'first');
+  const task = { id: 'legacy', text: 'Existing item', priority: 'red' };
+  activeWeek(state).brainDump.push(task);
+  savePlanner(storage, state);
+  assert.deepEqual(activeWeek(loadPlanner(storage)).brainDump[0], task);
+  task.completed = 'invalid';
+  assert.throws(() => savePlanner(storage, state), /completion/);
 });

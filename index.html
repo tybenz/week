@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#f1f7fa" />
     <title>Weeksheet</title>
-    <link rel="stylesheet" href="./style.css?v=4" />
+    <link rel="stylesheet" href="./style.css?v=5" />
     <script src="./app.js" type="module"></script>
 
     <link rel="icon" type="image/png" sizes="212x212" href="./logo.png" />
@@ -30,6 +30,7 @@
             <p class="copy subtitle">A place for everything on your mind.</p>
             <div class="count copy" id="count"></div>
           </header>
+          <div class="task-undo" role="status" hidden><span></span><button type="button">Undo</button></div>
           <form class="capture" id="capture" aria-label="Add a thought">
             <span class="bullet" aria-hidden="true"></span>
             <div class="draft-field">
@@ -70,6 +71,7 @@
           <header class="sheet-header priorities-header">
             <h1 class="copy">Priorities</h1>
           </header>
+          <div class="task-undo" role="status" hidden><span></span><button type="button">Undo</button></div>
           <div class="priority-groups" id="priority-groups"></div>
           <div class="sheet-end" aria-hidden="true"></div>
         </div>
@@ -173,6 +175,19 @@
         <button id="week-cancel" type="button">Not yet</button>
         <button id="week-confirm" type="button">Start week</button>
       </div>
+    </dialog>
+    <dialog id="task-editor" aria-labelledby="task-editor-heading">
+      <form id="task-form">
+        <h2 id="task-editor-heading">Edit task</h2>
+        <label class="sr-only" for="task-text">Task text</label>
+        <textarea id="task-text" rows="3" required></textarea>
+        <label class="task-completed-option"><input type="checkbox" id="task-completed" />Done</label>
+        <div class="editor-actions">
+          <button type="button" id="remove-task">Remove</button>
+          <button type="button" id="cancel-task">Cancel</button>
+          <button type="submit" id="save-task">Save</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="priority-picker" aria-labelledby="priority-picker-heading">
       <h2 class="sr-only" id="priority-picker-heading">Assign priority</h2>

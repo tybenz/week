@@ -1,4 +1,4 @@
-import { toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
+import { editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
 
 let plannerState;
 let loadError = null;
@@ -186,24 +186,36 @@ for (const group of groups) {
   }
   const list = document.createElement('ul');
   list.className = 'priority-list';
-  for (const item of entries.filter(item => item.priority === group.color)) {
-    const row = document.createElement('li');
-    row.className = 'priority-row';
-    const copy = document.createElement('div');
-    copy.className = 'copy';
-    copy.textContent = item.text;
-    row.append(copy);
-    list.append(row);
-  }
+  for (const item of entries.filter(item => !item.deletedAt && item.priority === group.color)) list.append(createPriorityRow(item));
   group.list = list;
   section.append(heading, list);
   document.querySelector('#priority-groups').append(section);
 }
-document.querySelector('#count').textContent = `${entries.length} ${entries.length === 1 ? 'thought' : 'thoughts'}`;
+const visibleEntries = () => entries.filter(item => !item.deletedAt);
+document.querySelector('#count').textContent = thoughtCount();
+function thoughtCount() { const total = visibleEntries().length; return `${total} ${total === 1 ? 'thought' : 'thoughts'}`; }
+function createTaskText(entry) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'copy task-text';
+  button.textContent = entry.text;
+  button.setAttribute('aria-label', `Edit task: ${entry.text}${entry.completed ? ' (done)' : ''}`);
+  button.setAttribute('aria-haspopup', 'dialog');
+  button.addEventListener('click', () => openTaskEditor(entry, button));
+  return button;
+}
+function createPriorityRow(entry) {
+  const row = document.createElement('li');
+  row.className = 'priority-row';
+  row.classList.toggle('is-complete', !!entry.completed);
+  row.dataset.entryId = entry.id;
+  row.append(createTaskText(entry));
+  return row;
+}
 function createEntry(entry) {
-  const { text } = entry;
   const item = document.createElement('li');
   item.className = 'entry';
+  item.classList.toggle('is-complete', !!entry.completed);
   item.dataset.color = entry.priority || 'unassigned';
   item.dataset.entryId = entry.id;
   const bullet = document.createElement('button');
@@ -211,13 +223,10 @@ function createEntry(entry) {
   bullet.className = 'bullet';
   updatePriorityLabel(bullet, entry);
   bullet.addEventListener('click', () => openPriorityPicker(entry, item, bullet));
-  const copy = document.createElement('div');
-  copy.className = 'copy';
-  copy.textContent = text;
-  item.append(bullet, copy);
+  item.append(bullet, createTaskText(entry));
   return item;
 }
-entries.forEach(item => document.querySelector('#entries').append(createEntry(item)));
+visibleEntries().forEach(item => document.querySelector('#entries').append(createEntry(item)));
 
 // The miniature uses the actual rendered line bounds, including wrapping.
 // There is no separate placeholder layout or second copy of the sample data.
@@ -253,20 +262,104 @@ function renderPriorities() {
   copies = copies.filter(({ copy }) => !copy.closest('.priority-row'));
   for (const group of groups) {
     group.list.replaceChildren();
-    for (const entry of entries.filter(item => item.priority === group.color)) {
-      const row = document.createElement('li');
-      row.className = 'priority-row';
-      row.dataset.entryId = entry.id;
-      const copy = document.createElement('div');
-      copy.className = 'copy';
-      copy.textContent = entry.text;
-      row.append(copy);
+    for (const entry of visibleEntries().filter(item => item.priority === group.color)) {
+      const row = createPriorityRow(entry);
       group.list.append(row);
-      copies.push(prepareCopy(copy));
+      copies.push(prepareCopy(row.querySelector('.copy')));
     }
   }
   measure();
 }
+const taskEditor = document.querySelector('#task-editor');
+const taskText = document.querySelector('#task-text');
+const taskCompleted = document.querySelector('#task-completed');
+let editingTask = null;
+let taskAnchor = null;
+function renderTasks() {
+  copies = copies.filter(({ copy }) => !copy.closest('#entries'));
+  const list = document.querySelector('#entries');
+  list.replaceChildren();
+  for (const entry of visibleEntries()) {
+    const row = createEntry(entry);
+    list.append(row);
+    copies.push(prepareCopy(row.querySelector('.copy')));
+  }
+  copies.find(({ copy }) => copy.id === 'count').words.textContent = thoughtCount();
+  updateTaskUndo();
+  renderPriorities();
+}
+function latestRemovedTask() {
+  return entries.filter(item => item.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))[0];
+}
+function updateTaskUndo() {
+  const removed = latestRemovedTask();
+  document.querySelectorAll('.task-undo').forEach(banner => {
+    banner.hidden = !removed;
+    if (removed) banner.querySelector('span').textContent = `Removed “${removed.text}”`;
+  });
+}
+document.querySelectorAll('.task-undo button').forEach(button => button.addEventListener('click', () => {
+  const removed = latestRemovedTask();
+  if (!removed) return;
+  restoreTask(planningWeek, removed.id);
+  persist();
+  renderTasks();
+  focusTask(removed.id);
+}));
+function positionTaskEditor() {
+  if (!taskEditor.open || !taskAnchor) return;
+  const rect = taskAnchor.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft || 0;
+  const top = viewport?.offsetTop || 0;
+  const width = viewport?.width || innerWidth;
+  const height = viewport?.height || innerHeight;
+  const w = taskEditor.offsetWidth;
+  const h = taskEditor.offsetHeight;
+  const y = rect.bottom + 8 + h <= top + height - 12 ? rect.bottom + 8 : rect.top - h - 8;
+  taskEditor.style.left = `${Math.max(left + 12, Math.min(rect.left, left + width - w - 12))}px`;
+  taskEditor.style.top = `${Math.max(top + 12, Math.min(y, top + height - h - 12))}px`;
+}
+function openTaskEditor(entry, button) {
+  editingTask = entry;
+  taskAnchor = button;
+  taskText.value = entry.text;
+  taskCompleted.checked = !!entry.completed;
+  document.querySelector('#save-task').disabled = false;
+  taskEditor.showModal();
+  positionTaskEditor();
+  taskText.focus();
+}
+function focusTask(id) {
+  const row = [...document.getElementById(activeView).querySelectorAll('[data-entry-id]')].find(row => row.dataset.entryId === id);
+  (row?.querySelector('.task-text') || overviewButton).focus({ preventScroll: true });
+}
+taskText.addEventListener('input', () => { document.querySelector('#save-task').disabled = !taskText.value.trim(); });
+document.querySelector('#task-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!taskText.value.trim()) return;
+  editTask(planningWeek, editingTask.id, { text: taskText.value, completed: taskCompleted.checked });
+  persist();
+  taskEditor.close();
+  renderTasks();
+  focusTask(editingTask.id);
+});
+document.querySelector('#remove-task').addEventListener('click', () => {
+  removeTask(planningWeek, editingTask.id);
+  persist();
+  taskEditor.close();
+  renderTasks();
+  overviewButton.focus({ preventScroll: true });
+});
+document.querySelector('#cancel-task').addEventListener('click', () => taskEditor.close());
+taskEditor.addEventListener('click', event => {
+  const rect = taskEditor.getBoundingClientRect();
+  if (event.target === taskEditor && (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)) taskEditor.close();
+});
+window.addEventListener('resize', positionTaskEditor);
+window.visualViewport?.addEventListener('resize', positionTaskEditor);
+window.visualViewport?.addEventListener('scroll', positionTaskEditor);
+updateTaskUndo();
 const priorityPicker = document.querySelector('#priority-picker');
 let pickingPriority = null;
 for (const group of groups) {
@@ -480,7 +573,6 @@ const form = document.querySelector('#capture');
 const thought = document.querySelector('#thought');
 const add = document.querySelector('#add');
 const draft = copies.find(({ copy }) => copy.id === 'draft-preview');
-const count = copies.find(({ copy }) => copy.id === 'count');
 thought.addEventListener('input', () => {
   add.disabled = !thought.value.trim();
   draft.words.textContent = thought.value;
@@ -493,10 +585,7 @@ form.addEventListener('submit', event => {
   const entry = { id: crypto.randomUUID(), text, priority: null };
   entries.unshift(entry);
   persist();
-  const item = createEntry(entry);
-  copies.push(prepareCopy(item.querySelector('.copy')));
-  document.querySelector('#entries').prepend(item);
-  count.words.textContent = `${entries.length} ${entries.length === 1 ? 'thought' : 'thoughts'}`;
+  renderTasks();
   thought.value = '';
   draft.words.textContent = '';
   add.disabled = true;
@@ -636,7 +725,7 @@ panels.forEach(surface => {
   });
 });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !editor.open && !priorityPicker.open && !habitEditor.open && !weekDialog.open && !zoomedOut) showOverview();
+  if (event.key === 'Escape' && !taskEditor.open && !editor.open && !priorityPicker.open && !habitEditor.open && !weekDialog.open && !zoomedOut) showOverview();
 });
 const weekDialog = document.querySelector('#week-dialog');
 const weekHeading = document.querySelector('#week-heading');
@@ -651,7 +740,7 @@ stage.inert = !planningWeek || !!loadError;
 launcher.hidden = !!planningWeek || !!loadError;
 function promptKey(mode) { return `${mode}:${plannerState.activeWeekId}:${calendarWeek().startDate}`; }
 function showWeekDialog(mode) {
-  if (editor.open || priorityPicker.open || habitEditor.open || weekDialog.open) return;
+  if (taskEditor.open || editor.open || priorityPicker.open || habitEditor.open || weekDialog.open) return;
   launcher.hidden = true;
   promptMode = mode;
   const week = activeWeek(plannerState);
@@ -700,6 +789,7 @@ document.querySelectorAll('.week-dates').forEach(button => button.addEventListen
 window.addEventListener('pageshow', checkWeek);
 window.addEventListener('focus', checkWeek);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkWeek(); });
+taskEditor.addEventListener('close', checkWeek);
 editor.addEventListener('close', checkWeek);
 priorityPicker.addEventListener('close', checkWeek);
 habitEditor.addEventListener('close', checkWeek);

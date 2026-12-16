@@ -41,6 +41,32 @@ export function assignPriority(week, itemId, priority) {
   item.priority = priority;
   return item;
 }
+function editableTask(week, id) {
+  if (!week || week.status !== 'active') throw new Error('An active week is required.');
+  const task = week.brainDump.find(item => item.id === id);
+  if (!task) throw new Error('Task not found.');
+  return task;
+}
+export function editTask(week, id, { text, completed }) {
+  const task = editableTask(week, id);
+  if (task.deletedAt) throw new Error('Restore this task before editing it.');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Give the task some text.');
+  if (typeof completed !== 'boolean') throw new Error('Invalid completion status.');
+  task.text = text.trim();
+  task.completed = completed;
+  return task;
+}
+export function removeTask(week, id, now = new Date()) {
+  const task = editableTask(week, id);
+  if (task.deletedAt) throw new Error('Task has already been removed.');
+  task.deletedAt = now.toISOString();
+  return task;
+}
+export function restoreTask(week, id) {
+  const task = editableTask(week, id);
+  task.deletedAt = null;
+  return task;
+}
 export function writeScheduleEntry(week, key, { half, wholeCell, text }) {
   if (!week || week.status !== 'active') throw new Error('An active week is required.');
   if (!/^[0-6]:[0-6]$/.test(key) || !['top', 'bottom'].includes(half) || typeof wholeCell !== 'boolean' || typeof text !== 'string') throw new Error('Invalid schedule entry.');
@@ -120,6 +146,10 @@ export function validatePlanner(state) {
     ids.add(week.id);
     if (week.habitColorIndex !== undefined && (!Number.isInteger(week.habitColorIndex) || week.habitColorIndex < 0 || week.habitColorIndex >= HABIT_COLORS.length)) throw new Error('Saved habit color sequence could not be read.');
     for (const item of week.brainDump) if (typeof item.id !== 'string' || typeof item.text !== 'string' || ![null, 'yellow', 'blue', 'red', 'purple'].includes(item.priority)) throw new Error('Saved brain dump could not be read.');
+    for (const item of week.brainDump) {
+      if (item.completed !== undefined && typeof item.completed !== 'boolean') throw new Error('Saved task completion could not be read.');
+      if (item.deletedAt !== undefined && item.deletedAt !== null && (typeof item.deletedAt !== 'string' || !Number.isFinite(Date.parse(item.deletedAt)))) throw new Error('Saved removed task could not be read.');
+    }
     for (const [key, cell] of Object.entries(week.schedule)) {
       if (!/^[0-6]:[0-6]$/.test(key) || !cell || typeof cell.split !== 'boolean' || ['whole', 'top', 'bottom'].some(kind => typeof cell[kind] !== 'string') || (cell.split ? !!cell.whole : !!(cell.top || cell.bottom))) throw new Error('Saved schedule could not be read.');
     }
