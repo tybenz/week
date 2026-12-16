@@ -1117,7 +1117,7 @@ h1 .shape {
 .task-text:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
 .is-complete .task-text .words { color: #78817d; text-decoration: line-through; }
 .is-complete .shape { background: #c7ceca; }
-.task-undo {
+.task-undo, .habit-undo {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1127,9 +1127,9 @@ h1 .shape {
   background: #fff0bd;
   font-size: 14px;
 }
-.task-undo span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.task-undo button { background: transparent; border: 0; padding: 0 8px; font-size: 15px; }
-.is-mini .task-undo { display: none; }
+:is(.task-undo, .habit-undo) span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(.task-undo, .habit-undo) button { background: transparent; border: 0; padding: 0 8px; font-size: 15px; }
+.is-mini :is(.task-undo, .habit-undo) { display: none; }
 #task-editor {
   position: fixed;
   inset: auto;
@@ -1161,7 +1161,7 @@ h1 .shape {
 #task-text:focus { outline: 2px solid #477cba; outline-offset: 2px; }
 .task-completed-option { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 16px; cursor: pointer; }
 .task-completed-option input { width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
-#remove-task { margin-right: auto; color: #943232; }
+#remove-task, #remove-habit { margin-right: auto; color: #943232; }
 #save-task { background: var(--yellow); }
 
 /* Past weeks reuse the four screens, with editing controls unavailable. */

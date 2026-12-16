@@ -1,4 +1,4 @@
-import { finishedWeeks, editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
+import { removeHabit, restoreHabit, finishedWeeks, editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
 
 let plannerState;
 let loadError = null;
@@ -113,7 +113,7 @@ function createHabitRow(habit) {
   const edit = document.createElement('button');
   edit.type = 'button';
   edit.className = 'habit-title';
-  edit.setAttribute('aria-label', `Rename habit: ${habit.name}`);
+  edit.setAttribute('aria-label', `Edit habit: ${habit.name}`);
   edit.setAttribute('aria-haspopup', 'dialog');
   edit.disabled = readingHistory;
   edit.addEventListener('click', () => openHabitEditor(habit, edit));
@@ -169,7 +169,7 @@ function createHabitAddRow() {
   });
   return row;
 }
-for (const habit of habits) document.querySelector('#habit-rows').append(createHabitRow(habit));
+for (const habit of habits.filter(habit => !habit.deletedAt)) document.querySelector('#habit-rows').append(createHabitRow(habit));
 if (!readingHistory) document.querySelector('#habit-rows').append(createHabitAddRow());
 const groups = [
   { title: '10X', urgent: true, color: 'purple' },
@@ -439,11 +439,44 @@ function renderHabits() {
   copies = copies.filter(({ copy }) => !copy.closest('#habit-rows'));
   const body = document.querySelector('#habit-rows');
   body.replaceChildren();
-  for (const habit of habits) body.append(createHabitRow(habit));
-  body.append(createHabitAddRow());
+  for (const habit of habits.filter(habit => !habit.deletedAt)) body.append(createHabitRow(habit));
+  if (!readingHistory) body.append(createHabitAddRow());
+  updateHabitUndo();
   body.querySelectorAll('.copy').forEach(copy => copies.push(prepareCopy(copy)));
   measure();
 }
+function latestRemovedHabit() {
+  return habits.filter(habit => habit.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt))[0];
+}
+function updateHabitUndo() {
+  const removed = latestRemovedHabit();
+  const banner = document.querySelector('.habit-undo');
+  banner.hidden = readingHistory || !removed;
+  if (removed) banner.querySelector('span').textContent = `Removed “${removed.name}”`;
+}
+function focusHabit(id) {
+  const row = [...document.querySelectorAll('#habit-rows tr')].find(row => row.dataset.habitId === id);
+  row?.querySelector('.habit-title').focus({ preventScroll: true });
+  row?.scrollIntoView({ block: 'nearest' });
+}
+document.querySelector('#remove-habit').addEventListener('click', () => {
+  if (readingHistory || !editingHabit) return;
+  removeHabit(planningWeek, editingHabit.id);
+  persist();
+  renderHabits();
+  habitEditor.close();
+  document.querySelector('.habit-undo button').focus({ preventScroll: true });
+});
+document.querySelector('.habit-undo button').addEventListener('click', () => {
+  if (readingHistory) return;
+  const removed = latestRemovedHabit();
+  if (!removed) return;
+  restoreHabit(planningWeek, removed.id);
+  persist();
+  renderHabits();
+  focusHabit(removed.id);
+});
+updateHabitUndo();
 function positionHabitEditor() {
   if (!habitEditor.open || !habitAnchor) return;
   const rect = habitAnchor.getBoundingClientRect();
@@ -463,7 +496,8 @@ function openHabitEditor(habit, button) {
   editingHabit = habit;
   habitAnchor = button;
   habitName.value = habit?.name || '';
-  document.querySelector('#habit-editor-heading').textContent = habit ? 'Rename habit' : 'Add habit';
+  document.querySelector('#habit-editor-heading').textContent = habit ? 'Edit habit' : 'Add habit';
+  document.querySelector('#remove-habit').hidden = !habit;
   saveHabit.textContent = habit ? 'Save' : 'Add';
   saveHabit.disabled = !habitName.value.trim();
   habitEditor.showModal();

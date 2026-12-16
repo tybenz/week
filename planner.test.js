@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finishedWeeks, editTask, removeTask, restoreTask, HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
+import { removeHabit, restoreHabit, finishedWeeks, editTask, removeTask, restoreTask, HABIT_COLORS, STORAGE_KEY, activeWeek, addDays, addHabit, renameHabit, toggleHabitFill, assignPriority, calendarWeek, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt, writeScheduleEntry } from './planner.js';
 
 const date = (year, month, day) => new Date(year, month - 1, day, 12);
 function memoryStorage() {
@@ -317,4 +317,54 @@ test('finished weeks are newest first without changing storage or active selecti
   assert.equal(JSON.stringify(state), before);
   assert.deepEqual(finishedWeeks(emptyPlanner()), []);
   assert.deepEqual(finishedWeeks(finishWeek(state)).map(week => week.id), ['active', 'newer', 'older']);
+});
+
+
+test('habit removal and undo preserve its row, identity, fills, and color cursor after reload', () => {
+  const state = startWeek(emptyPlanner(), date(2026, 12, 13), 'habits');
+  const week = activeWeek(state);
+  const habit = week.habits[2];
+  toggleHabitFill(week, habit.id, 0, () => 0);
+  toggleHabitFill(week, habit.id, 3);
+  const fills = [...habit.fills];
+  const cursor = week.habitColorIndex;
+  removeHabit(week, habit.id, date(2026, 12, 16));
+  const storage = memoryStorage();
+  savePlanner(storage, state);
+  const reopened = activeWeek(loadPlanner(storage));
+  assert.equal(reopened.habits.filter(h => !h.deletedAt).length, 5);
+  assert.throws(() => toggleHabitFill(reopened, habit.id, 1), /Restore/);
+  assert.throws(() => renameHabit(reopened, habit.id, 'Hidden'), /Restore/);
+  restoreHabit(reopened, habit.id);
+  assert.equal(reopened.habits[2].id, habit.id);
+  assert.equal(reopened.habits[2].name, 'Read');
+  assert.deepEqual(reopened.habits[2].fills, fills);
+  assert.equal(reopened.habitColorIndex, cursor);
+  savePlanner(storage, { ...state, weeks: [reopened] });
+  assert.equal(activeWeek(loadPlanner(storage)).habits[2].deletedAt, null);
+});
+
+test('removed habits stay in archives but do not carry into the next week', () => {
+  const state = startWeek(emptyPlanner(), date(2026, 12, 13), 'first');
+  const habit = activeWeek(state).habits[0];
+  removeHabit(activeWeek(state), habit.id);
+  const closed = finishWeek(state);
+  assert.throws(() => removeHabit(closed.weeks[0], habit.id), /active week/);
+  assert.throws(() => restoreHabit(closed.weeks[0], habit.id), /active week/);
+  const next = startWeek(closed, date(2026, 12, 20), 'second');
+  assert.equal(activeWeek(next).habits.some(h => h.name === habit.name), false);
+  assert.equal(next.weeks[0].habits[0].name, habit.name);
+  assert.ok(next.weeks[0].habits[0].deletedAt);
+});
+
+test('invalid habit removal is rejected without replacing stored data', () => {
+  const state = startWeek(emptyPlanner(), date(2026, 12, 13), 'first');
+  const week = activeWeek(state);
+  assert.throws(() => removeHabit(week, 'missing'), /not found/);
+  const storage = memoryStorage();
+  savePlanner(storage, state);
+  const before = storage.getItem(STORAGE_KEY);
+  week.habits[0].deletedAt = 'bad date';
+  assert.throws(() => savePlanner(storage, state), /removed habit/);
+  assert.equal(storage.getItem(STORAGE_KEY), before);
 });

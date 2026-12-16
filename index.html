@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#f1f7fa" />
     <title>Weeksheet</title>
-    <link rel="stylesheet" href="./style.css?v=9" />
+    <link rel="stylesheet" href="./style.css?v=10" />
     <script src="./app.js" type="module"></script>
 
     <link rel="icon" type="image/png" sizes="212x212" href="./logo.png" />
@@ -118,6 +118,7 @@
               title="Manage active week"
             ></button>
           </header>
+          <div class="habit-undo" role="status" hidden><span></span><button type="button">Undo</button></div>
           <div class="habit-board">
             <table
               class="habit-grid"
@@ -224,6 +225,7 @@
           required
         />
         <div class="editor-actions">
+          <button type="button" id="remove-habit" hidden>Remove</button>
           <button type="button" id="cancel-habit">Cancel</button>
           <button type="submit" id="save-habit">Add</button>
         </div>

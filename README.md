@@ -26,6 +26,8 @@ Schedule has seven Sunday–Saturday columns and two-hour rows from 6am–8pm. E
 
 Habit tracker initially has six titles: Run, Write, Read, Garden, Walk, Stretch. Tap a cell to fill or clear it. New fills cycle through yellow, blue, red, purple, mint, orange, and green, with a random starting position for each week. All habit rows share the sequence. The next position is saved across reloads; clearing a fill does not advance it. Existing fill colors stay unchanged. Tap a habit title to rename it without changing its fill-ins or row position. The empty bottom row has a plus button for adding a named habit with seven blank days. There is always exactly one add row; it is not saved as a habit. Names and ordering persist, and titles carry into the next planning week.
 
+Tap a habit title to open Edit habit, where you can change its name or Remove it. Remove hides the row and offers Undo above the grid; Undo survives reloads and restores the original position and all fill colors. Removed habits stay recoverable during the active week, remain hidden in its finished archive, and do not carry into the next week. The add row always remains available.
+
 ## Design
 
 Square rectangles, dark internal grid rules, bright pastel cells, and Caecilia LT Pro. The font uses the installed Caecilia LT Pro 55 Roman through local lookup, with Georgia as a fallback. All screens share Schedule’s padding and header bounds; outer screen and navigation borders are absent.

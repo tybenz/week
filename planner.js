@@ -95,7 +95,23 @@ export function renameHabit(week, id, name) {
   if (typeof name !== 'string' || !name.trim()) throw new Error('Give the habit a name.');
   const habit = week.habits.find(habit => habit.id === id);
   if (!habit) throw new Error('Habit not found.');
+  if (habit.deletedAt) throw new Error('Restore this habit before editing it.');
   habit.name = name.trim();
+  return habit;
+}
+export function removeHabit(week, id, now = new Date()) {
+  if (!week || week.status !== 'active') throw new Error('An active week is required.');
+  const habit = week.habits.find(habit => habit.id === id);
+  if (!habit) throw new Error('Habit not found.');
+  if (habit.deletedAt) throw new Error('Habit has already been removed.');
+  habit.deletedAt = now.toISOString();
+  return habit;
+}
+export function restoreHabit(week, id) {
+  if (!week || week.status !== 'active') throw new Error('An active week is required.');
+  const habit = week.habits.find(habit => habit.id === id);
+  if (!habit) throw new Error('Habit not found.');
+  habit.deletedAt = null;
   return habit;
 }
 export function toggleHabitFill(week, id, day, random = Math.random) {
@@ -103,6 +119,7 @@ export function toggleHabitFill(week, id, day, random = Math.random) {
   if (!Number.isInteger(day) || day < 0 || day > 6) throw new Error('Invalid habit day.');
   const habit = week.habits.find(habit => habit.id === id);
   if (!habit) throw new Error('Habit not found.');
+  if (habit.deletedAt) throw new Error('Restore this habit before editing it.');
   if (habit.fills[day] !== null) {
     habit.fills[day] = null;
     return null;
@@ -126,7 +143,7 @@ export function weekPrompt(state, today = new Date()) {
 export function startWeek(state, today = new Date(), id = globalThis.crypto.randomUUID()) {
   if (activeWeek(state)) throw new Error('Finish the active week before starting another.');
   const previous = state.weeks.at(-1);
-  const habits = previous ? previous.habits.map(habit => habit.name) : defaultHabits;
+  const habits = previous ? previous.habits.filter(habit => !habit.deletedAt).map(habit => habit.name) : defaultHabits;
   const week = {
     id, ...calendarWeek(today), status: 'active', startedAt: today.toISOString(), finishedAt: null,
     brainDump: [], schedule: {},
@@ -157,6 +174,7 @@ export function validatePlanner(state) {
       if (!/^[0-6]:[0-6]$/.test(key) || !cell || typeof cell.split !== 'boolean' || ['whole', 'top', 'bottom'].some(kind => typeof cell[kind] !== 'string') || (cell.split ? !!cell.whole : !!(cell.top || cell.bottom))) throw new Error('Saved schedule could not be read.');
     }
     for (const habit of week.habits) if (typeof habit.name !== 'string' || !Array.isArray(habit.fills) || habit.fills.length !== 7 || habit.fills.some(color => color !== null && !HABIT_COLORS.includes(color))) throw new Error('Saved habits could not be read.');
+    for (const habit of week.habits) if (habit.deletedAt !== undefined && habit.deletedAt !== null && (typeof habit.deletedAt !== 'string' || !Number.isFinite(Date.parse(habit.deletedAt)))) throw new Error('Saved removed habit could not be read.');
   }
   const active = state.weeks.filter(week => week.status === 'active');
   if (state.activeWeekId === null ? active.length !== 0 : active.length !== 1 || active[0].id !== state.activeWeekId) throw new Error('Saved active week could not be read.');
