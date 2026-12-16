@@ -30,6 +30,8 @@ Tap a habit title to open Edit habit, where you can change its name or Remove it
 
 ## Design
 
+Schedule and Habit tracker mark the column matching today's local date with dark left and right edges, including its header and the habit add row. Empty cells and empty schedule halves have a light gray background; filled cells retain their colors. These cues are hidden in miniatures, refresh at midnight and on resume, and only appear when the displayed week contains today.
+
 Square rectangles, dark internal grid rules, bright pastel cells, and Caecilia LT Pro. The font uses the installed Caecilia LT Pro 55 Roman through local lookup, with Georgia as a fallback. All screens share Schedule’s padding and header bounds; outer screen and navigation borders are absent.
 
 ## Verification

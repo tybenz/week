@@ -1228,3 +1228,21 @@ h1 .shape {
 .reading-history .schedule-cell:disabled,
 .reading-history .bullet:disabled { cursor: default; opacity: 1; }
 .reading-history .task-text:hover { background: transparent; }
+
+/* The joined cell edges form one outline without changing column widths. */
+:is(.schedule-grid, .habit-grid) .today-column { position: relative; }
+:is(.schedule-grid, .habit-grid) .today-column::after {
+  content: "";
+  position: absolute;
+  inset: 0 -1px -1px -1px;
+  border-left: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  pointer-events: none;
+  z-index: 2;
+}
+.is-mini :is(.schedule-grid, .habit-grid) .today-column::after { display: none; }
+
+.panel:not(.is-mini) .schedule-slot.today-column:not(.whole-filled),
+.panel:not(.is-mini) .schedule-slot.today-column.split .schedule-cell:not(.filled),
+.panel:not(.is-mini) .habit-grid .today-column .habit-cell:not(.filled),
+.panel:not(.is-mini) .habit-empty-cell.today-column { background: #e7e9eb; }

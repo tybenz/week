@@ -1,4 +1,4 @@
-import { removeHabit, restoreHabit, finishedWeeks, editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
+import { localDate, removeHabit, restoreHabit, finishedWeeks, editTask, removeTask, restoreTask, toggleHabitFill, addHabit, renameHabit, writeScheduleEntry, assignPriority, activeWeek, addDays, calendarWeek, dateFromKey, emptyPlanner, finishWeek, loadPlanner, savePlanner, startWeek, weekLabel, weekPrompt } from './planner.js';
 
 let plannerState;
 let loadError = null;
@@ -54,6 +54,7 @@ week.forEach(day => {
   th.scope = 'col';
   th.innerHTML = `<span class="copy day-name">${day.day[0]}</span><span class="copy day-date">${day.date}</span>`;
   th.setAttribute('aria-label', `${day.day} ${day.dateKey}`);
+  th.dataset.date = day.dateKey;
   document.querySelector('#schedule-days').append(th);
 });
 times.forEach((time, timeIndex) => {
@@ -68,6 +69,7 @@ times.forEach((time, timeIndex) => {
   week.forEach(day => {
     const td = document.createElement('td');
     td.className = 'schedule-slot';
+    td.dataset.date = day.dateKey;
     const key = `${day.index}:${timeIndex}`;
     const record = planningWeek?.schedule[key] || { split: false, whole: '', top: '', bottom: '' };
     const cell = { td, day, timeIndex, key, record, slots: [] };
@@ -101,7 +103,8 @@ document.querySelector('#habit-days').append(habitCorner);
 week.forEach(day => {
   const th = document.createElement('th');
   th.scope = 'col';
-  th.setAttribute('aria-label', day.day);
+  th.setAttribute('aria-label', `${day.day} ${day.dateKey}`);
+  th.dataset.date = day.dateKey;
   th.innerHTML = `<span class="copy">${day.day[0]}</span>`;
   document.querySelector('#habit-days').append(th);
 });
@@ -125,6 +128,7 @@ function createHabitRow(habit) {
   row.append(name);
   week.forEach((day, index) => {
     const td = document.createElement('td');
+    td.dataset.date = day.dateKey;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'habit-cell';
@@ -161,8 +165,9 @@ function createHabitAddRow() {
   button.addEventListener('click', () => openHabitEditor(null, button));
   label.append(button);
   row.append(label);
-  week.forEach(() => {
+  week.forEach(day => {
     const cell = document.createElement('td');
+    cell.dataset.date = day.dateKey;
     cell.className = 'habit-empty-cell';
     cell.setAttribute('aria-hidden', 'true');
     row.append(cell);
@@ -642,7 +647,25 @@ form.addEventListener('submit', event => {
   thought.focus();
 });
 
+function updateToday() {
+  const today = localDate(new Date());
+  document.querySelectorAll('.schedule-grid [data-date], .habit-grid [data-date]').forEach(cell => {
+    const isToday = cell.dataset.date === today;
+    cell.classList.toggle('today-column', isToday);
+    if (cell.tagName === 'TH') {
+      if (isToday) cell.setAttribute('aria-current', 'date');
+      else cell.removeAttribute('aria-current');
+    }
+  });
+}
+function scheduleTodayRefresh() {
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0);
+  setTimeout(() => { updateToday(); scheduleTodayRefresh(); }, midnight.getTime() - Date.now() + 100);
+}
+scheduleTodayRefresh();
 function measure() {
+  updateToday();
   const borderedPanel = panels.find(surface => !surface.classList.contains('is-compact'));
   const border = parseFloat(getComputedStyle(borderedPanel).borderLeftWidth) * 2;
   const navSize = Math.max(44, Math.min(64, Math.round(stage.clientWidth * .12)));
@@ -856,6 +879,7 @@ function showWeekDialog(mode) {
   weekDialog.showModal();
 }
 function checkWeek() {
+  updateToday();
   if (readingHistory || historyDialog.open) return;
   if (loadError) { showWeekDialog('error'); return; }
   const mode = weekPrompt(plannerState);
