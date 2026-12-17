@@ -1,12 +1,12 @@
 # Weeksheet
 
-A local weekly planner with four corner-anchored screens: Brain dump, Priorities, Schedule, and Habit tracker.
+A local weekly planner with four screens: Brain dump, Priorities, Schedule, and Habit tracker.
 
 ```sh
 npm run dev
 ```
 
-Open http://localhost:4173. Tap a preview to expand it from its corner. A fixed 2×2 grid of borderless color squares sits at the opposite corner. During direct screen switches, the entire grid moves as one unit; its individual squares never resize or reposition within it. Tap another color to switch directly, or the active screen’s plain color square to return to the overview. Escape also returns to the overview. Active content stays clear of the return square. Miniatures retain real section headings, while brain dump and priority rows each use one gray line.
+Open http://localhost:4173. The top spacer bar has four colors in screen order: Brain dump (yellow), Priorities (blue), Schedule (red), and Habit tracker (purple). The selected segment has full color with a subtle grid of translucent gray 2px squares with 2px gaps, while the others are muted. Swipe left for the next screen or right for the previous screen, wrapping around at either end. Tap a segment to jump directly, or focus the bar and use arrow keys, Home, or End. Screens slide horizontally, respect reduced-motion preferences, and retain their own scroll positions. Vertical scrolling and editing text do not navigate; swiping across a cell does not activate it. Past weeks remains available at the bottom.
 
 ## Week lifecycle and storage
 
@@ -14,7 +14,7 @@ The app asks before starting a Sunday–Saturday planning week. Dates come from 
 
 State is kept in memory and saved to localStorage under `weeksheet.planner.v1` after each confirmed change. Saved data includes finished weeks, captured thoughts, schedule cell modes and labels, and habit fill colors. Unreadable saved data is left untouched; failed writes show a retry notice. This is device-local persistence, not backup or sync. Install/offline PWA packaging and the remaining entry workflows are separate work.
 
-Past weeks appears below the four-up overview and in the week dialog, including when no weeks have been finished yet. An empty history explains how to finish a week. Choose a saved week, newest first, to browse its four screens read-only with the same navigation. A compact bottom bar shows Back to planner, numeric dates, and a muted Read only label in both overview and expanded screens; tap its dates to choose another finished week. Reloading keeps the selected archive open without changing the active week or showing rollover prompts. Past weeks remain accessible before starting a new week. Archives hide capture, add-habit, and Undo controls and disable task, schedule, and habit edits.
+Past weeks appears below every screen and in the week dialog, including when no weeks have been finished yet. An empty history explains how to finish a week. Choose a saved week, newest first, to browse its four screens read-only with the same navigation. A compact bottom bar shows Back to planner, numeric dates, and a muted Read only label on every screen; tap its dates to choose another finished week. Reloading keeps the selected archive open without changing the active week or showing rollover prompts. Past weeks remain accessible before starting a new week. Archives hide capture, add-habit, and Undo controls and disable task, schedule, and habit edits.
 
 ## Entry behavior
 
@@ -30,7 +30,7 @@ Tap a habit title to open Edit habit, where you can change its name or Remove it
 
 ## Design
 
-Schedule and Habit tracker mark the column matching today's local date with dark left and right edges, including its header and the habit add row. Empty cells and empty schedule halves have a light gray background; filled cells retain their colors. These cues are hidden in miniatures, refresh at midnight and on resume, and only appear when the displayed week contains today.
+Schedule and Habit tracker mark the column matching today's local date with dark left and right edges, including its header and the habit add row. Empty cells and empty schedule halves have a light gray background; filled cells retain their colors. These cues refresh at midnight and on resume, and only appear when the displayed week contains today.
 
 Square rectangles, dark internal grid rules, bright pastel cells, and Caecilia LT Pro. The font uses the installed Caecilia LT Pro 55 Roman through local lookup, with Georgia as a fallback. All screens share Schedule’s padding and header bounds; outer screen and navigation borders are absent.
 

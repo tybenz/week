@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#f1f7fa" />
     <title>Weeksheet</title>
-    <link rel="stylesheet" href="./style.css?v=14" />
+    <link rel="stylesheet" href="./style.css?v=21" />
     <script src="./app.js" type="module"></script>
 
     <link rel="icon" type="image/png" sizes="212x212" href="./logo.png" />
@@ -20,7 +20,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
   <body>
-    <div class="status-strip" aria-hidden="true"></div>
+    <nav class="status-strip" id="screen-nav" aria-label="Screens">
+      <button type="button" data-screen="brain-dump" data-color="yellow" aria-label="Brain dump" title="Brain dump" aria-controls="brain-dump"></button>
+      <button type="button" data-screen="priorities" data-color="blue" aria-label="Priorities" title="Priorities" aria-controls="priorities"></button>
+      <button type="button" data-screen="schedule" data-color="red" aria-label="Schedule" title="Schedule" aria-controls="schedule"></button>
+      <button type="button" data-screen="habits" data-color="purple" aria-label="Habit tracker" title="Habit tracker" aria-controls="habits"></button>
+    </nav>
     <div id="archive-bar" hidden>
       <button id="return-to-active" type="button">Back to planner</button>
       <button id="archive-dates" type="button" aria-label="Choose another finished week"></button>
@@ -132,36 +137,7 @@
           </div>
         </div>
       </section>
-      <nav id="corner-nav" aria-label="Screens" hidden>
-        <button
-          type="button"
-          class="nav-square"
-          data-screen="brain-dump"
-          data-color="yellow"
-          aria-label="Open brain dump"
-        ></button>
-        <button
-          type="button"
-          class="nav-square"
-          data-screen="priorities"
-          data-color="blue"
-          aria-label="Open priorities"
-        ></button>
-        <button
-          type="button"
-          class="nav-square"
-          data-screen="schedule"
-          data-color="red"
-          aria-label="Open schedule"
-        ></button>
-        <button
-          type="button"
-          class="nav-square"
-          data-screen="habits"
-          data-color="purple"
-          aria-label="Open habit tracker"
-        ></button>
-      </nav>
+
     </main>
     <button id="start-week-launcher" type="button" hidden>Start week</button>
     <button id="history-launcher" type="button" hidden>Past weeks</button>

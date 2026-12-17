@@ -29,13 +29,10 @@ function persist(candidate = plannerState) {
 }
 document.querySelector('#retry-save').addEventListener('click', () => persist());
 const stage = document.querySelector('#stage');
-const sheet = document.querySelector('#sheet');
-const panel = document.querySelector('#brain-dump');
-const cornerNav = document.querySelector('#corner-nav');
-const navSquares = [...cornerNav.querySelectorAll('.nav-square')];
-let overviewButton = navSquares[0];
+const screenNav = document.querySelector('#screen-nav');
+const navButtons = [...screenNav.querySelectorAll('[data-screen]')];
+let currentNavButton = navButtons[0];
 const panels = [...document.querySelectorAll('.panel')];
-const viewNames = { 'brain-dump': 'Brain dump', priorities: 'Priorities', schedule: 'Schedule', habits: 'Habit tracker' };
 const times = ['6', '8', '10', '12', '2', '4', '6'];
 const timeRanges = ['6–8am', '8–10am', '10am–12pm', '12–2pm', '2–4pm', '4–6pm', '6–8pm'];
 const week = [
@@ -193,7 +190,7 @@ for (const group of groups) {
   heading.append(label);
   if (group.urgent) {
     heading.setAttribute('aria-label', `${group.title} urgent`);
-    // Upright vector marks are hidden in the text-free miniature.
+    // Upright vector urgency marks.
     const icon = urgencyIcon();
     heading.append(icon);
   }
@@ -243,17 +240,13 @@ function createEntry(entry) {
 }
 visibleEntries().forEach(item => document.querySelector('#entries').append(createEntry(item)));
 
-// The miniature uses the actual rendered line bounds, including wrapping.
-// There is no separate placeholder layout or second copy of the sample data.
+// Keep text references so confirmed edits can update the existing view.
 function prepareCopy(copy) {
   const words = document.createElement('span');
   words.className = 'words';
   words.textContent = copy.textContent;
-  const shapes = document.createElement('span');
-  shapes.className = 'shapes';
-  shapes.setAttribute('aria-hidden', 'true');
-  copy.replaceChildren(words, shapes);
-  return { copy, words, shapes };
+  copy.replaceChildren(words);
+  return { copy, words };
 }
 let copies = [...document.querySelectorAll('.copy')].map(prepareCopy);
 function urgencyIcon() {
@@ -348,7 +341,7 @@ function openTaskEditor(entry, button) {
 }
 function focusTask(id) {
   const row = [...document.getElementById(activeView).querySelectorAll('[data-entry-id]')].find(row => row.dataset.entryId === id);
-  (row?.querySelector('.task-text') || overviewButton).focus({ preventScroll: true });
+  (row?.querySelector('.task-text') || currentNavButton).focus({ preventScroll: true });
 }
 taskText.addEventListener('input', () => { document.querySelector('#save-task').disabled = !taskText.value.trim(); });
 document.querySelector('#task-form').addEventListener('submit', event => {
@@ -365,7 +358,7 @@ document.querySelector('#remove-task').addEventListener('click', () => {
   persist();
   taskEditor.close();
   renderTasks();
-  overviewButton.focus({ preventScroll: true });
+  currentNavButton.focus({ preventScroll: true });
 });
 document.querySelector('#cancel-task').addEventListener('click', () => taskEditor.close());
 taskEditor.addEventListener('click', event => {
@@ -664,143 +657,102 @@ function scheduleTodayRefresh() {
   setTimeout(() => { updateToday(); scheduleTodayRefresh(); }, midnight.getTime() - Date.now() + 100);
 }
 scheduleTodayRefresh();
-function measure() {
-  updateToday();
-  const borderedPanel = panels.find(surface => !surface.classList.contains('is-compact'));
-  const border = parseFloat(getComputedStyle(borderedPanel).borderLeftWidth) * 2;
-  const navSize = Math.max(44, Math.min(64, Math.round(stage.clientWidth * .12)));
-  stage.style.setProperty('--nav-size', `${navSize}px`);
-  const width = stage.clientWidth - (zoomedOut ? 0 : navSize) - border;
-  const height = stage.clientHeight - (zoomedOut ? 0 : navSize * 2) - border;
-  for (const surface of document.querySelectorAll('.sheet')) {
-    surface.style.setProperty('--sheet-width', `${width}px`);
-    surface.style.setProperty('--sheet-height', `${height}px`);
-  }
-  layoutPanels(navSize);
-  // Offset coordinates are untransformed, so measurements work mid-animation too.
-  for (const { copy, words, shapes } of copies) {
-    shapes.replaceChildren();
-    const lines = [];
-    const range = document.createRange();
-    // Range rectangles are in screen coordinates. Undo the current sheet scale.
-    const surface = words.closest('.schedule-grid') || words.closest('.sheet');
-    const scale = surface.getBoundingClientRect().width / surface.offsetWidth;
-    const parentRect = shapes.getBoundingClientRect();
-    range.selectNodeContents(words);
-    for (const rect of range.getClientRects()) {
-      if (!rect.width) continue;
-      lines.push({ x: (rect.left - parentRect.left) / scale, y: (rect.top - parentRect.top) / scale, w: rect.width / scale, h: rect.height / scale });
-    }
-    if (lines.length && copy.matches('.entry .copy, .priority-row .copy')) {
-      const first = lines[0];
-      first.w = Math.max(...lines.map(line => line.w));
-      first.y = (shapes.offsetHeight - first.h) / 2;
-      lines.splice(1);
-    }
-    for (const line of lines) {
-      const shape = document.createElement('span');
-      shape.className = 'shape';
-      const h = Math.max(6, line.h * .48);
-      Object.assign(shape.style, { left: `${line.x}px`, top: `${line.y + (line.h - h) / 2}px`, width: `${line.w}px`, height: `${h}px` });
-      shapes.append(shape);
-    }
-  }
-}
+function measure() { updateToday(); }
 
+const screenIds = panels.map(surface => surface.id);
 let activeView = 'brain-dump';
-let zoomedOut = true;
-const corners = { 'brain-dump': [0, 0], priorities: [1, 0], schedule: [0, 1], habits: [1, 1] };
-function layoutPanels(size) {
-  const w = stage.clientWidth;
-  const h = stage.clientHeight;
-  const [ax, ay] = corners[activeView];
-  const clusterX = ax ? 0 : w - 2 * size;
-  const clusterY = ay ? 0 : h - 2 * size;
-  for (const surface of panels) {
-    const [x, y] = corners[surface.id];
-    let rect;
-    if (zoomedOut) rect = [x * w / 2, y * h / 2, w / 2, h / 2];
-    else if (surface.id === activeView) rect = [ax * size, ay * size, w - size, h - size];
-    else rect = [x * (w - size), y * (h - size), size, size];
-    Object.assign(surface.style, { left: `${rect[0]}px`, top: `${rect[1]}px`, width: `${rect[2]}px`, height: `${rect[3]}px` });
-  }
-  cornerNav.style.transform = `translate(${clusterX}px, ${clusterY}px)`;
-}
 function updateView() {
   stage.dataset.active = activeView;
-  stage.classList.toggle('overview', zoomedOut);
-  document.body.classList.toggle('showing-overview', zoomedOut);
-  document.querySelector('#history-launcher').hidden = readingHistory || !zoomedOut || !!loadError;
-  cornerNav.hidden = zoomedOut;
-  overviewButton = navSquares.find(button => button.dataset.screen === activeView);
-  for (const button of navSquares) {
-    const current = button.dataset.screen === activeView;
-    const label = current ? 'Show all four screens' : `Open ${viewNames[button.dataset.screen].toLowerCase()}`;
-    button.setAttribute('aria-label', label);
-    button.title = current ? 'Show all four screens' : viewNames[button.dataset.screen];
+  document.querySelector('#history-launcher').hidden = readingHistory || !!loadError;
+  currentNavButton = navButtons.find(button => button.dataset.screen === activeView);
+  for (const button of navButtons) {
+    if (button === currentNavButton) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   }
-  form.inert = zoomedOut || activeView !== 'brain-dump';
   for (const surface of panels) {
-    const compact = !zoomedOut && surface.id !== activeView;
-    const navigable = zoomedOut;
-    surface.inert = compact;
-    if (compact) surface.setAttribute('aria-hidden', 'true');
-    else surface.removeAttribute('aria-hidden');
-    surface.classList.toggle('is-mini', zoomedOut);
-    surface.classList.toggle('is-compact', compact);
-    surface.querySelector('.sheet').inert = zoomedOut || compact;
-    if (navigable) {
-      surface.tabIndex = 0;
-      surface.setAttribute('role', 'button');
-      surface.setAttribute('aria-label', `Open ${viewNames[surface.id].toLowerCase()}`);
-      surface.title = viewNames[surface.id];
-    } else {
-      surface.removeAttribute('tabindex');
-      surface.removeAttribute('role');
-      surface.setAttribute('aria-label', viewNames[surface.id]);
-      surface.removeAttribute('title');
-    }
+    const active = surface.id === activeView;
+    surface.classList.toggle('is-active', active);
+    surface.inert = !active;
+    surface.setAttribute('aria-hidden', String(!active));
   }
-  document.querySelector('.schedule-board').inert = zoomedOut || activeView !== 'schedule';
-  document.querySelector('.habit-board').inert = zoomedOut || activeView !== 'habits';
   measure();
 }
-function openView(id) {
-  if (zoomedOut) cornerNav.classList.add('nav-enter');
-  else {
-    cornerNav.classList.remove('nav-enter');
-    cornerNav.getBoundingClientRect();
-  }
+function openView(id, direction) {
+  if (id === activeView || !screenIds.includes(id)) return;
+  const previous = document.getElementById(activeView);
+  const next = document.getElementById(id);
+  const oldIndex = screenIds.indexOf(activeView);
+  const newIndex = screenIds.indexOf(id);
+  const step = direction || ((newIndex - oldIndex + screenIds.length) % screenIds.length <= 2 ? 1 : -1);
+  const movingFocus = previous.contains(document.activeElement);
+  panels.forEach(surface => surface.getAnimations().forEach(animation => animation.cancel()));
   activeView = id;
-  zoomedOut = false;
   updateView();
-  overviewButton.focus({ preventScroll: true });
+  if (movingFocus) currentNavButton.focus({ preventScroll: true });
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const options = { duration: 260, easing: 'cubic-bezier(.22,.8,.22,1)' };
+    previous.animate([
+      { transform: 'translateX(0)', visibility: 'visible' },
+      { transform: `translateX(${-step * 100}%)`, visibility: 'visible' },
+    ], options);
+    next.animate([
+      { transform: `translateX(${step * 100}%)` },
+      { transform: 'translateX(0)' },
+    ], options);
+  }
 }
-function showOverview() {
-  cornerNav.classList.remove('nav-enter');
-  zoomedOut = true;
-  for (const surface of panels) surface.querySelector('.sheet').scrollTop = 0;
-  updateView();
-  document.getElementById(activeView).focus({ preventScroll: true });
+function moveView(direction) {
+  const index = (screenIds.indexOf(activeView) + direction + screenIds.length) % screenIds.length;
+  openView(screenIds[index], direction);
 }
-navSquares.forEach(button => button.addEventListener('click', () => {
-  if (button.dataset.screen === activeView) showOverview();
-  else openView(button.dataset.screen);
-}));
-panels.forEach(surface => {
-  const navigate = () => {
-    if (zoomedOut) openView(surface.id);
-  };
-  surface.addEventListener('click', navigate);
-  surface.addEventListener('keydown', event => {
-    if (event.target === surface && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault(); navigate();
-    }
-  });
+navButtons.forEach(button => button.addEventListener('click', () => openView(button.dataset.screen)));
+screenNav.addEventListener('keydown', event => {
+  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === 'Home') openView(screenIds[0]);
+  else if (event.key === 'End') openView(screenIds.at(-1));
+  else moveView(event.key === 'ArrowRight' ? 1 : -1);
+  currentNavButton.focus({ preventScroll: true });
 });
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !historyDialog.open && !taskEditor.open && !editor.open && !priorityPicker.open && !habitEditor.open && !weekDialog.open && !zoomedOut) showOverview();
+
+// Let vertical scrolling and text selection work normally. A deliberate
+// horizontal gesture changes screens and suppresses the cell's tap action.
+let swipe = null;
+let suppressClickUntil = 0;
+stage.addEventListener('pointerdown', event => {
+  suppressClickUntil = 0;
+  if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)
+    || event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: false };
 });
+stage.addEventListener('pointermove', event => {
+  if (!swipe || event.pointerId !== swipe.id) return;
+  const dx = event.clientX - swipe.x;
+  const dy = event.clientY - swipe.y;
+  if (!swipe.horizontal && Math.abs(dy) > 16 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+  if (!swipe.horizontal && Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    swipe.horizontal = true;
+    stage.setPointerCapture(event.pointerId);
+  }
+  if (swipe.horizontal) event.preventDefault();
+});
+stage.addEventListener('pointerup', event => {
+  if (!swipe || event.pointerId !== swipe.id) return;
+  const gesture = swipe;
+  swipe = null;
+  const dx = event.clientX - gesture.x;
+  const dy = event.clientY - gesture.y;
+  // Some emulated gestures deliver only the start and end positions.
+  const horizontal = gesture.horizontal || (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.4);
+  if (horizontal) {
+    suppressClickUntil = performance.now() + 400;
+    if (Math.abs(dx) >= 48) moveView(dx < 0 ? 1 : -1);
+  }
+});
+stage.addEventListener('pointercancel', () => { swipe = null; });
+stage.addEventListener('click', event => {
+  if (performance.now() < suppressClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); }
+}, true);
 const historyDialog = document.querySelector('#history-dialog');
 document.querySelector('#history-description').textContent = archivedWeeks.length
   ? 'Finished weeks are saved here for reading.'
@@ -849,6 +801,7 @@ const launcher = document.querySelector('#start-week-launcher');
 let promptMode = null;
 let dismissedPrompt = null;
 stage.inert = !planningWeek || !!loadError;
+screenNav.inert = stage.inert;
 launcher.hidden = !!planningWeek || !!loadError;
 function promptKey(mode) { return `${mode}:${plannerState.activeWeekId}:${calendarWeek().startDate}`; }
 function showWeekDialog(mode) {
@@ -913,8 +866,6 @@ habitEditor.addEventListener('close', checkWeek);
 new ResizeObserver(measure).observe(stage);
 await document.fonts.ready;
 updateView();
-// Paint the initial four-up layout directly; animate subsequent navigation.
-stage.getBoundingClientRect();
-stage.classList.add('ready');
+
 
 checkWeek();
